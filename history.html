@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataMiner - Historial</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0e17;--bg2:#111827;--border:#1e2d45;--text:#e2e8f0;--muted:#64748b;--accent:#00d4ff;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--bg2);border-bottom:1px solid var(--border);}
+header a.btn{color:#000;background:var(--accent);padding:8px 12px;border-radius:6px;text-decoration:none;font-weight:600;}
+main{padding:16px;max-width:1200px;margin:0 auto;}
+.list{list-style:none;padding:0;margin:0;}
+.item{background:var(--bg2);border:1px solid var(--border);margin-bottom:10px;border-radius:8px;padding:10px;}
+.item a{color:#00d4ff;text-decoration:none;font-weight:500;}
+</style>
+</head>
+<body>
+<header>
+<div>
+<a href="index.html" class="btn">Inicio</a>
+<a href="data.html" class="btn">Datos</a>
+<a href="stats.html" class="btn">Estadísticas</a>
+</div>
+</header>
+<main>
+<h1>Historial de Ejecuciones</h1>
+<ul class="list" id="historyList"><li>Cargando...</li></ul>
+</main>
+<script>
+async function loadHistory(){
+ try{
+ const r=await fetch('/output/history/index.json',{cache:'no-cache'});
+ if(!r.ok)throw new Error('Historial no encontrado');
+ const idx=await r.json();
+ const ul=document.getElementById('historyList'); ul.innerHTML='';
+ idx.forEach(entry=>{const li=document.createElement('li'); li.className='item'; li.innerHTML=`<strong>${entry.id}</strong> - ${entry.timestamp} - registros: ${entry.total_registros}<br><a href="/output/history/${entry.snapshot}" target="_blank">Ver snapshot</a> | <a href="/output/${entry.db_file}" target="_blank">DB</a>`; ul.appendChild(li);});
+ }catch(e){document.getElementById('historyList').innerHTML='<li>Error cargando historial</li>';}
+}
+window.onload=loadHistory;
+</script>
+</body>
+</html>

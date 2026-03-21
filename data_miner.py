@@ -4,6 +4,7 @@ Script para minar datos de múltiples fuentes y guardarlos en JSON
 """
 
 import json
+import sqlite3
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
@@ -21,7 +22,66 @@ class DataMiner:
     def __init__(self, output_dir='output'):
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(exist_ok=True)
+        self.history_dir = self.output_dir / 'history'
+        self.history_dir.mkdir(exist_ok=True)
+        self.db_path = self.output_dir / 'data_miner.db'
         self.data = []
+        self._init_db()
+    
+    def _init_db(self):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS mined_entries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fuente TEXT,
+                url TEXT,
+                contenido TEXT,
+                fecha TEXT,
+                raw_json TEXT
+            )
+        ''')
+        conn.commit()
+        conn.close()
+    
+    def _save_to_db(self):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        for item in self.data:
+            cursor.execute(
+                'INSERT INTO mined_entries (fuente, url, contenido, fecha, raw_json) VALUES (?, ?, ?, ?, ?)',
+                (
+                    item.get('fuente'),
+                    item.get('url'),
+                    item.get('contenido'),
+                    item.get('fecha'),
+                    json.dumps(item, ensure_ascii=False)
+                )
+            )
+        conn.commit()
+        conn.close()
+    
+    def _guardar_historial(self, snapshot_path):
+        index_file = self.history_dir / 'index.json'
+        if index_file.exists():
+            with open(index_file, 'r', encoding='utf-8') as f:
+                try:
+                    index = json.load(f)
+                except json.JSONDecodeError:
+                    index = []
+        else:
+            index = []
+
+        index.append({
+            'id': len(index) + 1,
+            'timestamp': datetime.now().isoformat(),
+            'snapshot': str(snapshot_path.name),
+            'total_registros': len(self.data),
+            'db_file': str(self.db_path.name)
+        })
+
+        with open(index_file, 'w', encoding='utf-8') as f:
+            json.dump(index, f, ensure_ascii=False, indent=2)
     
     def minar_desde_url(self, url, selector=None):
         """
@@ -152,29 +212,33 @@ class DataMiner:
     
     def guardar_json(self, nombre_archivo=None):
         """
-        Guardar datos en formato JSON
-        
+        Guardar datos en formato JSON y historial en DB + archivo histórial.
+
         Args:
             nombre_archivo: Nombre del archivo (si no se proporciona, usa timestamp)
         """
         if not nombre_archivo:
             timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
             nombre_archivo = f"datos_{timestamp}.json"
-        
+
         ruta_salida = self.output_dir / nombre_archivo
-        
+
         try:
             with open(ruta_salida, 'w', encoding='utf-8') as f:
                 json.dump(self.data, f, ensure_ascii=False, indent=2)
-            
+
+            # Guardar snapshot en historial
+            snapshot_path = self.history_dir / f"hist_{timestamp}.json"
+            with open(snapshot_path, 'w', encoding='utf-8') as f:
+                json.dump(self.data, f, ensure_ascii=False, indent=2)
+
+            self._guardar_historial(snapshot_path)
+            self._save_to_db()
+
             logger.info(f"✓ Datos guardados en: {ruta_salida}")
             logger.info(f"  Total de registros: {len(self.data)}")
-            
-            # Generar index.html estático con datos embebidos
-            self.generar_index_html_estatico()
-            
             return ruta_salida
-        
+
         except Exception as e:
             logger.error(f"Error guardando JSON: {e}")
             return None

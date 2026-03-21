@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataMiner - Datos Minados</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#0a0e17; --bg2:#111827; --border:#1e2d45; --text:#e2e8f0; --muted:#64748b; --accent:#00d4ff; }
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh;}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--bg2);border-bottom:1px solid var(--border);}
+header a.btn{color:#000;background:var(--accent);padding:8px 12px;border-radius:6px;text-decoration:none;font-weight:600;}
+main{padding:16px;max-width:1200px;margin:0 auto;}
+.table{width:100%;border-collapse:collapse;}
+.table th,.table td{border:1px solid var(--border);padding:10px;text-align:left;font-size:13px;}
+.table th{background:var(--bg2);}
+</style>
+</head>
+<body>
+<header>
+<div>
+<a href="index.html" class="btn">Inicio</a>
+<a href="stats.html" class="btn">Estadísticas</a>
+<a href="history.html" class="btn">Historial</a>
+</div>
+<a href="index.html" class="btn">Volver</a>
+</header>
+<main>
+<h1>Datos Minados</h1>
+<p>La minería debe ejecutarse localmente con <code>python3 app.py</code>.</p>
+<table class="table" id="dataTable"><thead><tr><th>Fuente</th><th>URL</th><th>Contenido</th><th>Fecha</th></tr></thead><tbody id="dataBody"><tr><td colspan="4">Cargando datos...</td></tr></tbody></table>
+</main>
+<script>
+async function load(){
+ try{
+ const r=await fetch('/output/datos_ejemplo.json',{cache:'no-cache'});
+ if(!r.ok)throw new Error('No data');
+ const data=await r.json();
+ const body=document.getElementById('dataBody');body.innerHTML='';
+ data.forEach(it=>{
+ const tr=document.createElement('tr');
+ tr.innerHTML=`<td>${it.fuente||'desconocida'}</td><td>${it.url||'-'}</td><td>${(it.contenido||'').slice(0,160)}${(it.contenido||'').length>160?'...':''}</td><td>${it.fecha||'-'}</td>`;
+ body.appendChild(tr);
+ });
+ }catch(e){document.getElementById('dataBody').innerHTML='<tr><td colspan="4">Error cargando datos</td></tr>';} }
+window.onload=load;
+</script>
+</body>
+</html>
